@@ -1,0 +1,28 @@
+#!/usr/bin/env bash
+set -euo pipefail
+cd "$(dirname "$0")/../nix/playwright"
+current=$(node -p 'require("./package.json").dependencies["@playwright/mcp"]')
+latest=$(npm view @playwright/mcp dist-tags.latest --registry=https://registry.npmjs.org)
+if [[ $current == "$latest" ]]; then
+  printf 'Playwright MCP %s is current.\n' "$current"
+  exit 0
+fi
+if [[ ! $latest =~ ^[0-9]+\.[0-9]+\.[0-9]+$ || $(printf '%s\n' "$current" "$latest" | sort -V | tail -1) != "$latest" ]]; then
+  printf 'The latest tag does not select a newer stable release.\n' >&2
+  exit 1
+fi
+npm install --registry=https://registry.npmjs.org --ignore-scripts --package-lock-only --no-audit --no-fund --save-exact "@playwright/mcp@$latest"
+node --input-type=module - "$latest" <<'JS'
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+const packages = JSON.parse(readFileSync('package-lock.json')).packages;
+assert.equal(packages['node_modules/@playwright/mcp'].version, process.argv[2]);
+for (const [path, entry] of Object.entries(packages)) {
+  if (!path) continue;
+  assert.match(path, /^node_modules\/(?:@playwright\/mcp|playwright|playwright-core|fsevents)$/);
+  assert.equal(new URL(entry.resolved).origin, 'https://registry.npmjs.org');
+  assert.match(entry.integrity, /^sha512-/);
+  assert.ok(!entry.hasInstallScript);
+}
+JS
+printf 'Prepared Playwright MCP %s. Run the checks before release.\n' "$latest"

@@ -1,0 +1,45 @@
+# Copy only the sections you need to ~/.config/pi-extensions/config.toml.
+# Use absolute paths or ~/ for private files. Keep secrets out of this file.
+
+[storage]
+# The default uses XDG_STATE_HOME when set.
+# directory = "~/.local/state/pi-extensions"
+
+[migration]
+source = "~/.claude"
+# Only list directories whose project instructions you want to index.
+scanRoots = []
+
+[naming]
+# The selected model receives a separate request for the first non-empty user text.
+enabled = true
+# This also applies to unnamed sessions that you reopen.
+onResume = true
+timeoutMs = 30000
+
+[reload]
+enabled = true
+debounceMs = 500
+
+[browser]
+# Use a command on PATH or an absolute executable path, without arguments.
+server = "playwright-mcp"
+executable = "chromium"
+headless = false
+
+[rust]
+executable = "rust-analyzer"
+# Only enable this if you trust the project environment.
+direnv = false
+
+[desktop]
+enabled = true
+timeoutMs = 10000
+
+[ntfy]
+# Phone alerts can contain full replies and questionnaire text.
+enabled = false
+# serverUrl = "https://ntfy.example.org"
+# topic = "example"
+# tokenFile = "~/.config/pi-extensions/ntfy-token"
+timeoutMs = 5000

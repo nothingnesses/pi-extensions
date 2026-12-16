@@ -1,0 +1,14 @@
+#!/usr/bin/env bash
+set -euo pipefail
+root="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd -P)"
+state=()
+case "${1-}" in
+  --state) state=("$1" "${2:?missing state path}"); shift 2 ;;
+  --state=*) state=("$1"); shift ;;
+esac
+app="path:$root/workers"
+if [[ ${1-} == handover ]]; then
+  app+='#handover'
+  shift
+fi
+exec nix run --no-write-lock-file "$app" -- "${state[@]}" "$@"

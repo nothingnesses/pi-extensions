@@ -1,0 +1,55 @@
+#!/usr/bin/env bash
+set -euo pipefail
+umask 077
+fail() { printf '%s\n' "$*" >&2; exit 1; }
+[[ $# -ge 2 && $EUID != 0 ]] || fail 'Use pi-job start RECEIPT PROGRAM [ARG...] or pi-job stop RECEIPT as an ordinary user.'
+action=$1 receipt=$2; shift 2
+[[ $receipt =~ ^(/tmp/pi-job-[[:alnum:]]{6})/\.pi-handoff-([0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12})\.json$ ]] || fail 'Invalid job ticket.'
+dir=${BASH_REMATCH[1]} unit=pi-job-${BASH_REMATCH[2]}.service
+[[ $(realpath -e "$dir") == "$dir" && $(stat -c %u:%a "$dir") == "$EUID:700" ]] || fail 'Invalid private directory.'
+self=$(realpath -e "$0")
+record() {
+  local tmp
+  tmp=$(mktemp "$dir/.exit.XXXXXXXX")
+  printf '{"status":"%s","summary":"%s"}\n' "$1" "$2" >"$tmp"
+  ln -T "$tmp" "$receipt" && rm "$tmp"
+}
+case $action in
+  finish)
+    if [[ -e $dir/stop ]]; then status=blocked; summary='Stopped by operator.'
+    elif [[ ${SERVICE_RESULT:-} == success && ${EXIT_CODE:-} == exited && ${EXIT_STATUS:-} == 0 ]]; then status=done; summary='Process exited zero.'
+    else status=blocked; summary='Process failed or received a signal.'; fi
+    record "$status" "$summary"
+    notify-send 'Pi background job' "$summary" || :
+    ;;
+  run)
+    mapfile -d '' -t args <"$dir/arguments"
+    cd -- "${args[0]}"
+    exec systemd-inhibit --what=sleep --why='Pi background job' -- "${args[@]:1}"
+    ;;
+  start|stop)
+    exec 9>"$dir/lock"; flock -x 9
+    if [[ $action == start ]]; then
+      [[ $# -gt 0 && ! -e $dir/start && ! -e $dir/stop && ! -e $receipt ]] || fail 'Ticket already used, stopped or missing a command.'
+      [[ $self =~ ^/[a-zA-Z0-9_./-]+$ ]] || fail 'Unsupported installation path for ExecStopPost.'
+      touch "$dir/start" "$dir/output.log"
+      printf '%s\0' "$PWD" "$@" >"$dir/arguments"
+      if ! systemd-run --user --quiet --collect --service-type=exec --expand-environment=no --unit="$unit" -p UMask=0077 -p KillMode=control-group -p Restart=no -p TimeoutStopSec=5s -p "StandardOutput=append:$dir/output.log" -p StandardError=inherit -p "ExecStopPost=$self finish $receipt" -- "$self" run "$receipt"; then
+        [[ -e $receipt ]] || record blocked 'Launch status uncertain. Inspect the original unit.'
+        exit 1
+      fi
+      printf 'Started %s\n' "$unit"
+    else
+      [[ $# == 0 ]] || fail 'Unexpected stop arguments.'
+      touch "$dir/stop"
+      if [[ -e $dir/start ]]; then
+        if ! systemctl --user stop "$unit"; then
+          [[ $(systemctl --user show "$unit" -p LoadState --value) == not-found ]] || fail 'Cannot confirm unit stop.'
+        fi
+      fi
+      [[ -e $receipt ]] || record blocked 'Stopped by operator.'
+      printf 'Unit stopped or already inactive: %s\n' "$unit"
+    fi
+    ;;
+  *) fail 'Unknown operation.' ;;
+esac

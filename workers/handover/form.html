@@ -1,0 +1,24 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Guest handover rehearsal</title>
+<style>
+  * { box-sizing: border-box; }
+  body { font: 18px/1.5 sans-serif; max-width: 42rem; margin: 3rem auto; padding: 0 2rem; color: #1d2939; background: #f5f8fa; }
+  main { background: white; padding: 1.5rem 2rem; border: 1px solid #acbbc5; border-radius: .5rem; }
+  h1 { font-size: 1.75rem; margin: 0; }
+  label { display: block; font-weight: bold; margin-top: 1rem; }
+  input { font: inherit; width: 100%; padding: .45rem; }
+</style>
+<main>
+<h1>Guest handover rehearsal</h1>
+<p>This form stays inside the test guest. Use dummy words only. It has no submit button.</p>
+<label for="worker">Worker field</label>
+<input id="worker" maxlength="32" autocomplete="off" spellcheck="false">
+<label for="human">Your word</label>
+<input id="human" maxlength="24" autocomplete="off" spellcheck="false">
+<p>Type a fruit in <b>Your word</b>. Leave the page open. Close only the viewer, then tell Pi it can resume.</p>
+</main>
+<script>document.documentElement.dataset.visit = crypto.randomUUID();</script>
+</html>

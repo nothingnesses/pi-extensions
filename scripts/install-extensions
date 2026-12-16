@@ -1,0 +1,33 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+repo="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+source_root="$repo/config/extensions"
+agent_dir="${PI_CODING_AGENT_DIR:-$HOME/.pi/agent}"
+destination_root="$agent_dir/extensions"
+[[ -d "$repo/node_modules/smol-toml" ]] || { printf 'Run npm ci --ignore-scripts first.\n' >&2; exit 1; }
+mkdir -p "$destination_root"
+backup_dir=""
+
+for source_path in "$source_root"/*; do
+  [[ -e "$source_path" ]] || continue
+  name="$(basename "$source_path")"
+  destination="$destination_root/$name"
+
+  if [[ -L "$destination" ]] && [[ "$(readlink -f "$destination")" == "$(readlink -f "$source_path")" ]]; then
+    printf 'already installed: %s -> %s\n' "$destination" "$source_path"
+    continue
+  fi
+
+  if [[ -e "$destination" || -L "$destination" ]]; then
+    if [[ -z "$backup_dir" ]]; then
+      backup_dir="$agent_dir/backups/$(date -u +%Y%m%dT%H%M%SZ)-extensions"
+      mkdir -p "$backup_dir"
+    fi
+    mv -- "$destination" "$backup_dir/$name"
+    printf 'backed up: %s\n' "$backup_dir/$name"
+  fi
+
+  ln -s "$source_path" "$destination"
+  printf 'installed: %s -> %s\n' "$destination" "$source_path"
+done

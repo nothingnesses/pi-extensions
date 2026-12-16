@@ -1,0 +1,18 @@
+{
+  "tui.editor.undo": ["ctrl+-", "ctrl+shift+-", "ctrl+_"],
+  "tui.editor.cursorLeft": ["left", "ctrl+b", "ctrl+h"],
+  "tui.editor.cursorDown": ["down", "ctrl+j"],
+  "tui.editor.cursorUp": ["up", "ctrl+k"],
+  "tui.editor.cursorRight": ["right", "ctrl+f", "ctrl+l"],
+  "tui.editor.deleteToLineEnd": "alt+k",
+  "tui.input.newLine": ["enter", "shift+enter"],
+  "tui.input.submit": ["ctrl+enter", "ctrl+s"],
+  "tui.select.up": ["up", "ctrl+p", "ctrl+k"],
+  "tui.select.down": ["down", "ctrl+n", "ctrl+j"],
+  "app.interrupt": "alt+x",
+  "app.message.followUp": ["alt+enter", "alt+s"],
+  "app.message.dequeue": ["alt+q", "alt+up"],
+  "app.session.resume": "ctrl+r",
+  "app.model.select": "alt+p",
+  "app.thinking.toggle": ["ctrl+t", "alt+t"]
+}

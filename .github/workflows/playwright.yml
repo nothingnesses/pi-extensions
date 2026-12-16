@@ -1,0 +1,66 @@
+name: Update Playwright MCP
+on:
+  schedule:
+    - cron: '17 5 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+concurrency:
+  group: playwright-release
+  cancel-in-progress: false
+
+jobs:
+  check:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    outputs:
+      base: ${{ steps.candidate.outputs.base }}
+      digest: ${{ steps.candidate.outputs.digest }}
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          ref: stable
+          persist-credentials: false
+      - id: candidate
+        run: |
+          scripts/update-playwright
+          if ! git diff --quiet -- nix/playwright; then
+            echo "base=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+            echo "digest=$(sha256sum nix/playwright/package*.json | sha256sum | cut -d' ' -f1)" >> "$GITHUB_OUTPUT"
+          fi
+      - if: steps.candidate.outputs.digest != '' || github.event_name == 'workflow_dispatch'
+        uses: cachix/install-nix-action@f0447bf06aa65bf41cbcb8dc59be1676534b620c
+      - if: steps.candidate.outputs.digest != '' || github.event_name == 'workflow_dispatch'
+        run: scripts/check-release
+
+  release:
+    needs: check
+    if: needs.check.outputs.digest != ''
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    steps:
+      # Recreate only the two lock inputs on a clean runner. Never execute candidate code with push access.
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          ref: stable
+          persist-credentials: false
+      - name: Compare the candidate with the tested files
+        env:
+          BASE: ${{ needs.check.outputs.base }}
+          DIGEST: ${{ needs.check.outputs.digest }}
+        run: |
+          test "$(git rev-parse HEAD)" = "$BASE"
+          scripts/update-playwright
+          test "$(sha256sum nix/playwright/package*.json | sha256sum | cut -d' ' -f1)" = "$DIGEST"
+          git add -- nix/playwright/package.json nix/playwright/package-lock.json
+          git -c user.name='github-actions[bot]' -c user.email='41898282+github-actions[bot]@users.noreply.github.com' commit -m 'chore: update Playwright MCP after release checks'
+      - name: Advance stable without a force push
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh auth setup-git
+          git push origin HEAD:refs/heads/stable

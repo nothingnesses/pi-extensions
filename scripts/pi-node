@@ -1,0 +1,21 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+if command -v node >/dev/null 2>&1; then
+  exec node "$@"
+fi
+
+pi_bin="$(command -v pi 2>/dev/null || true)"
+if [[ -z "$pi_bin" ]]; then
+  printf 'error: neither node nor pi is available on PATH\n' >&2
+  exit 127
+fi
+
+node_bin="$(grep -m1 -oE '/nix/store/[a-z0-9]+-nodejs-[^/]+/bin/node' "$pi_bin" || true)"
+if [[ -z "$node_bin" || ! -x "$node_bin" ]]; then
+  printf 'error: cannot locate the Node.js runtime through %s\n' "$pi_bin" >&2
+  exit 127
+fi
+
+export PATH="${node_bin%/*}:$PATH"
+exec "$node_bin" "$@"

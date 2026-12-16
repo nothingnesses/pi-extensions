@@ -1,0 +1,35 @@
+{
+  "name": "pi-extensions",
+  "private": true,
+  "version": "0.1.0",
+  "license": "BlueOak-1.0.0",
+  "type": "module",
+  "keywords": ["pi-package"],
+  "pi": {
+    "extensions": [
+      "./config/extensions/durable-memory.ts",
+      "./config/extensions/guarded-steering.ts",
+      "./config/extensions/interactive-questionnaire/index.ts",
+      "./config/extensions/notifications/index.ts",
+      "./config/extensions/playwright-mcp.ts",
+      "./config/extensions/prompt-selection/index.ts",
+      "./config/extensions/rust-analyzer.ts",
+      "./config/extensions/session-name.ts",
+      "./config/extensions/session-reload/index.ts",
+      "./config/extensions/worker-reports/index.ts"
+    ]
+  },
+  "dependencies": { "smol-toml": "1.9.1" },
+  "peerDependencies": {
+    "@earendil-works/pi-ai": "*",
+    "@earendil-works/pi-coding-agent": "*",
+    "@earendil-works/pi-tui": "*",
+    "typebox": "*"
+  },
+  "peerDependenciesMeta": {
+    "@earendil-works/pi-ai": { "optional": true },
+    "@earendil-works/pi-coding-agent": { "optional": true },
+    "@earendil-works/pi-tui": { "optional": true },
+    "typebox": { "optional": true }
+  }
+}

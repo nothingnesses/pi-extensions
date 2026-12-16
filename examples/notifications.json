@@ -1,0 +1,4 @@
+{
+  "desktop": { "enabled": true, "timeoutMs": 10000 },
+  "ntfy": { "enabled": false, "serverUrl": "", "topic": "", "tokenFile": "", "timeoutMs": 5000 }
+}

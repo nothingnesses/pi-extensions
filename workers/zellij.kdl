@@ -1,0 +1,13 @@
+show_startup_tips false
+show_release_notes false
+session_serialization false
+web_server false
+web_sharing "disabled"
+default_shell "/run/current-system/sw/bin/false"
+keybinds {
+    normal {
+        bind "Alt 1" { GoToTab 1; }
+        bind "Alt 2" { GoToTab 2; }
+        bind "Alt d" { Detach; }
+    }
+}
