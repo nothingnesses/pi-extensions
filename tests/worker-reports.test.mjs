@@ -113,13 +113,22 @@ test("worker Pi sessions wake only their idle parent, once, across overlap and r
   assert.equal(after.filter(e => e.message?.role === "assistant").length, before.filter(e => e.message?.role === "assistant").length);
   assert.equal(after.filter(e => e.message?.role === "user").length, 3);
 
+  const github = process.env.GITHUB_ACTIONS === "true";
+  const jobEnv = { ...process.env };
+  if (github) {
+    t.diagnostic("GitHub Actions: real user services, simulated sleep locks.");
+    jobEnv.PI_TEST_SYSTEMD_RUN = findExecutable("systemd-run");
+    jobEnv.PI_TEST_SLEEP_LOG = join(root, "sleep-requests");
+    jobEnv.PATH = `${join(import.meta.dirname, "fixtures/worker-ci")}:${jobEnv.PATH}`;
+  }
+
   async function prepare(name) {
     await parent.promptAndWait(`prepare ${name}`);
     const r = (await entries()).map(e => e.message).findLast(m => m?.toolName === "prepare_background_job");
     assert.ok(r && !r.isError, JSON.stringify(r?.content));
     const { launcher, receipt } = r.details;
     t.after(() => { try { execFileSync(launcher, ["stop", receipt], { stdio: "ignore" }); } finally { rmSync(dirname(receipt), { recursive: true, force: true }); } });
-    return { receipt, run: (...cmd) => execFileSync(launcher, ["start", receipt, ...cmd], { cwd: work }) };
+    return { receipt, run: (...cmd) => execFileSync(launcher, ["start", receipt, ...cmd], { cwd: work, env: jobEnv }) };
   }
   const shell = findExecutable("bash");
   const job = await prepare("foreground");
@@ -156,4 +165,8 @@ test("worker Pi sessions wake only their idle parent, once, across overlap and r
   assert.equal(await exitCount(), 1);
   await parent.prompt("/worker-reports resume");
   await until(async () => await exitCount() === 2, "explicit resume after abort");
+  if (github) {
+    const requests = readFileSync(jobEnv.PI_TEST_SLEEP_LOG, "utf8").trimEnd().split("\n");
+    assert.deepEqual(requests, [job, target, sibling, failed].map(() => "--what=sleep"));
+  }
 });

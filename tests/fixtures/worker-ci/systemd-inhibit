@@ -1,0 +1,7 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+[[ $# -ge 4 && $2 == --why=?* && $3 == -- ]]
+printf '%s\n' "$1" >> "$PI_TEST_SLEEP_LOG"
+shift 3
+exec "$@"

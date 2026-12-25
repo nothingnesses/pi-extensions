@@ -1,0 +1,5 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+# User services do not inherit the test process environment.
+exec "$PI_TEST_SYSTEMD_RUN" --setenv="PATH=$PATH" --setenv="PI_TEST_SLEEP_LOG=$PI_TEST_SLEEP_LOG" "$@"

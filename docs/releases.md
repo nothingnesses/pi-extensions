@@ -2,7 +2,7 @@
 
 ## Local checks
 
-The tests require the upstream Pi package on `PATH` and the locked npm dependencies. The managed job test needs a systemd user manager. The tests use synthetic conversations and temporary directories.
+The tests require the upstream Pi package on `PATH` and the locked npm dependencies. The managed job test needs a systemd user manager. Local runs also need permission to prevent sleep. The tests use synthetic conversations and temporary directories.
 
 ```nu
 scripts/pi-node scripts/verify-extensions.mjs
@@ -18,7 +18,9 @@ For the release checks, use Nix with flakes on x86_64 Linux:
 scripts/check-release
 ```
 
-The script builds the packages and checks extension discovery in an isolated home. It runs the tests. The packaged `playwright_mcp` tool opens a temporary loopback page with the locked MCP server and Chromium. It closes the browser after the test. No provider credentials or browser accounts are necessary. On GitHub runners without a user bus, the systemd integration test is separate. The optional KVM tests have [their own instructions](interactive-workers.md).
+The script builds the packages and checks extension discovery in an isolated home. It runs the tests. The packaged `playwright_mcp` tool opens a temporary loopback page with the locked MCP server and Chromium. It closes the browser after the test. No provider credentials or browser accounts are necessary. The optional KVM tests have [their own instructions](interactive-workers.md).
+
+The GitHub-hosted Ubuntu runner denies sleep locks. With `GITHUB_ACTIONS=true`, the worker test starts real user services but substitutes a [test command](../tests/fixtures/worker-ci/systemd-inhibit) for `systemd-inhibit`. The test checks all four sleep requests. It cannot verify that the host stays awake. If the runner lacks a systemd user manager, the release script omits this integration test.
 
 ## Release branches
 
