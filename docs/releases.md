@@ -36,6 +36,8 @@ The check job starts from `stable`, not unreleased `main` changes. It prepares o
 
 A separate runner recreates the candidate from the original base and checks that digest before a normal push to `stable`. A failed check or concurrent branch update prevents release. A test suite cannot guarantee the safety of upstream code.
 
+If `scripts/check-release` fails, the workflow checks whether the runner can start a user service with and without a sleep lock. The probes run separate commands and do not change the failed result.
+
 Review failed Actions runs. Keep failure notifications on.
 
 To prepare a local candidate without a push:

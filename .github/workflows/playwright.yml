@@ -32,8 +32,29 @@ jobs:
           fi
       - if: steps.candidate.outputs.digest != '' || github.event_name == 'workflow_dispatch'
         uses: cachix/install-nix-action@f0447bf06aa65bf41cbcb8dc59be1676534b620c
-      - if: steps.candidate.outputs.digest != '' || github.event_name == 'workflow_dispatch'
+      - id: checks
+        if: steps.candidate.outputs.digest != '' || github.event_name == 'workflow_dispatch'
         run: scripts/check-release
+      - name: Diagnose worker prerequisites
+        if: failure() && steps.checks.outcome == 'failure'
+        timeout-minutes: 1
+        run: |
+          if ! systemctl --user show-environment >/dev/null; then
+            echo 'No systemd user manager is available for the worker checks.'
+            exit 0
+          fi
+          systemctl --version
+          probe() {
+            local label=$1
+            shift
+            if systemd-run --user --quiet --collect --service-type=exec --expand-environment=no --wait --pipe --no-ask-password -p RuntimeMaxSec=15s -- "$@" </dev/null; then
+              echo "$label: passed"
+            else
+              echo "::warning::$label failed with exit code $?."
+            fi
+          }
+          probe 'User service' true
+          probe 'User service with a sleep lock' systemd-inhibit --what=sleep --why='Pi background job' -- true
 
   release:
     needs: check
