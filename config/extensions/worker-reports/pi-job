@@ -17,10 +17,10 @@ record() {
 case $action in
   finish)
     if [[ -e $dir/stop ]]; then status=blocked; summary='Stopped by operator.'
-    elif [[ ${SERVICE_RESULT:-} == success && ${EXIT_CODE:-} == exited && ${EXIT_STATUS:-} == 0 ]]; then status=done; summary='Process exited zero.'
+    elif [[ ${SERVICE_RESULT:-} == success && ${EXIT_CODE:-} == exited && ${EXIT_STATUS:-} == 0 ]]; then status='done'; summary='Process exited zero.'
     else status=blocked; summary='Process failed or received a signal.'; fi
     record "$status" "$summary"
-    notify-send 'Pi background job' "$summary" || :
+    notify-send 'Pi background job' "$summary" >/dev/null 2>&1 || :
     ;;
   run)
     mapfile -d '' -t args <"$dir/arguments"

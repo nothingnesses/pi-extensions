@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
-import { chmodSync, linkSync, mkdirSync, mkdtempSync, renameSync, rmSync, symlinkSync, unlinkSync, writeFileSync } from "node:fs";
+import { spawnSync } from "node:child_process";
+import { chmodSync, linkSync, mkdirSync, mkdtempSync, readFileSync, renameSync, rmSync, symlinkSync, unlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import test from "node:test";
@@ -24,6 +25,28 @@ test("only the fresh ticket accepts a short terminal receipt", t => {
   writeFileSync(path, valid);
   assert.deepEqual(receive(job), { worker: "research", status: "blocked", summary: "Fixture unavailable." });
   assert.equal(receive(ticket("research", dir)), undefined);
+});
+
+test("a failed desktop notification leaves the job output and receipt intact", t => {
+  const dir = mkdtempSync("/tmp/pi-job-");
+  t.after(() => rmSync(dir, { recursive: true, force: true }));
+  const job = ticket("foreground", dir);
+  writeFileSync(join(dir, "notify-send"), `#!/usr/bin/env bash
+printf '%s\\n' "$@" > notification
+echo 'Unexpected output'
+echo 'No desktop service' >&2
+exit 1
+`, { mode: 0o700 });
+  const launcher = join(import.meta.dirname, "../config/extensions/worker-reports/pi-job");
+  const result = spawnSync(launcher, ["finish", receiptPath(job)], {
+    cwd: dir, encoding: "utf8",
+    env: { PATH: `${dir}:${process.env.PATH}`, SERVICE_RESULT: "success", EXIT_CODE: "exited", EXIT_STATUS: "0" },
+  });
+  assert.equal(result.status, 0, result.stderr);
+  assert.deepEqual(receive(job), { worker: "foreground", status: "done", summary: "Process exited zero." });
+  assert.equal(readFileSync(join(dir, "notification"), "utf8"), "Pi background job\nProcess exited zero.\n");
+  assert.equal(result.stdout, "");
+  assert.equal(result.stderr, "");
 });
 
 test("reject shared, linked or replaced workspaces and linked receipts", t => {
