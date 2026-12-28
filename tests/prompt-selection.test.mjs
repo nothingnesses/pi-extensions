@@ -60,6 +60,35 @@ test("direction reversal, word movement, copy, and clear without a selection", (
   assert.equal(e.getText(), "one two");
 });
 
+test("Shift and Ctrl+Shift arrows highlight exactly the characters or words they copy", () => {
+  for (const [motion, expected] of [[left, "o"], [wordLeft, "two"], [right, "o"], [wordRight, "one"]]) {
+    const { e, keys, copies } = fixture("one two");
+    if (motion === right || motion === wordRight) keys("\x1b[H");
+    keys(motion);
+    const row = e.render(40)[1];
+    const highlight = row.match(/\x1b\[44m(.*?)\x1b\[49m/);
+    assert.ok(highlight);
+    assert.equal(stripTerminalSequences(highlight[1]), expected);
+    keys("\x03");
+    assert.deepEqual(copies, [expected]);
+    assert.equal(e.getText(), "one two");
+  }
+});
+
+test("a scrolled selection uses Pi 1.11 layout rows without the old row builder", () => {
+  const { e, keys } = fixture("0\n1\n2\n3\n4\n5\n6\nlast");
+  keys("\x1b[H", wordRight);
+  // The release flake still uses Pi 1.10. Give its renderer the Pi 1.11 interface too.
+  if (!e.getVisualLayout) {
+    const buildRows = e.buildVisualLineMap.bind(e);
+    e.getVisualLayout = width => ({ rows: buildRows(width) });
+    e.buildVisualLineMap = undefined;
+  }
+  const rows = e.render(40);
+  assert.ok(e.scrollOffset > 0);
+  assert.match(rows.at(-2), /\x1b\[44mlast\x1b\[49m/);
+});
+
 test("vertical selection uses visible rows, stops before history, and highlights after resize", () => {
   const text = "abcdefghijklmno\nend";
   const { e, keys, copies } = fixture(text);

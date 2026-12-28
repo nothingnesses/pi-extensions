@@ -253,7 +253,9 @@ const navigationResult = await exercise([questions[2]], ({ press, text, screen, 
   text("abc");
   press("enter");
   text("def");
-  press("\x1b[1;2A", "J");
+  press("\x1b[1;2A");
+  assert.match(screen(), /\x1b\[44mdef/);
+  press("J");
   press("enter");
   text("tail");
   press("up", "\x1b[1;2B", "k", "j", "K");

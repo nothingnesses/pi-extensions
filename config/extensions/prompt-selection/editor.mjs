@@ -16,7 +16,7 @@ const movements = [
   ["ctrl+shift+end", moveToDraftEnd],
 ];
 
-// Pi 1.6 inserts zero-width cursor markers into otherwise plain editor rows.
+// Pi inserts zero-width cursor markers into otherwise plain editor rows.
 function markedIndex(row, offset) {
   let index = offset;
   for (const match of row.matchAll(/\x1b_pi:[^\x07]*\x07/g)) {
@@ -151,9 +151,11 @@ export function selectionEditor(Base, matchesKey, copy, reportError) {
       const rows = super.render(width);
       const range = this.range();
       if (!range) return rows;
+      // Pi 1.11 replaced buildVisualLineMap with a cached layout.
+      const map = this.getVisualLayout?.(this.lastWidth)?.rows ?? this.buildVisualLineMap?.(this.lastWidth);
+      if (!map) return rows;
       const [start, end] = range;
       const result = [...rows];
-      const map = this.buildVisualLineMap(this.lastWidth);
       const pad = Math.min(this.getPaddingX(), Math.max(0, Math.floor((width - 1) / 2)));
       for (let i = 0; i < this.renderedVisibleLineCount; i++) {
         const { logicalLine, startCol, length } = map[this.scrollOffset + i];
