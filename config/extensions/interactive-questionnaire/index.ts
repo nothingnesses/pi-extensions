@@ -165,8 +165,9 @@ class QuestionnaireComponent implements Component, Focusable {
   }
 
   handleInput(data: string) {
+    const submit = matchesKey(data, "ctrl+enter") || matchesKey(data, "ctrl+s");
     if (this.state.editing) {
-      if (matchesKey(data, "ctrl+enter") || matchesKey(data, Key.escape)) {
+      if (submit || matchesKey(data, Key.escape)) {
         this.saveCustomAnswer();
         return;
       }
@@ -221,7 +222,7 @@ class QuestionnaireComponent implements Component, Focusable {
       this.refresh();
       return;
     }
-    if (matchesKey(data, "ctrl+enter")) {
+    if (submit) {
       this.submitAnswers();
       return;
     }
@@ -354,10 +355,10 @@ class QuestionnaireComponent implements Component, Focusable {
     }
     lines.push("");
     if (this.state.editing) {
-      addWrapped(" ", this.theme.fg("dim", "Enter or Shift+Enter newline | Ctrl+Enter or Esc save answer"));
+      addWrapped(" ", this.theme.fg("dim", "Enter or Shift+Enter newline | Ctrl+Enter, Ctrl+S or Esc save answer"));
     } else {
       addWrapped(" ", this.theme.fg("dim", `Up/Down or k/j move | Space select | Left/Right questions | Esc review cancellation${scrollHint}`));
-      if (this.state.isFinalQuestion) addWrapped(" ", this.theme.fg("dim", "Select Submit answers with Up/Down, then Enter | Ctrl+Enter review submission"));
+      if (this.state.isFinalQuestion) addWrapped(" ", this.theme.fg("dim", "Select Submit answers with Up/Down, then Enter | Ctrl+Enter or Ctrl+S review submission"));
     }
     lines.push(this.theme.fg("accent", "-".repeat(renderWidth)));
 

@@ -1,6 +1,4 @@
-import type { ExtensionAPI, ExtensionContext, InputEvent } from "@earendil-works/pi-coding-agent";
-
-type Draft = Pick<InputEvent, "text" | "images">;
+import type { ExtensionAPI, ExtensionContext } from "@earendil-works/pi-coding-agent";
 
 const commands = {
   correct: "Interrupt the response if safe, otherwise steer the next response.",
@@ -12,7 +10,7 @@ export default function guardedSteering(pi: ExtensionAPI) {
   let userRun = false;
   let promptOpen = false;
   let request: AbortSignal | undefined;
-  let correction: Draft | undefined;
+  let correction: string | undefined;
 
   function endRequest() {
     request = undefined;
@@ -42,7 +40,7 @@ export default function guardedSteering(pi: ExtensionAPI) {
     userRun = promptOpen = false;
   });
 
-  function interrupt(draft: Draft, ctx: ExtensionContext) {
+  function interrupt(text: string, ctx: ExtensionContext) {
     if (ctx.mode !== "tui" || !request || request !== ctx.signal || request.aborted) return false;
     if (correction || promptOpen || ctx.isIdle() || ctx.hasPendingMessages()) return false;
 
@@ -54,16 +52,15 @@ export default function guardedSteering(pi: ExtensionAPI) {
     const signal = request;
     ctx.abort();
     if (!signal.aborted) return false;
-    correction = draft;
+    correction = text;
     pi.events.emit("guarded-steering:interrupt", undefined);
     return true;
   }
 
-  pi.on("input", (event, ctx) => {
-    if (event.source !== "interactive" || event.streamingBehavior !== "steer") return;
-    if (!event.text.trim() || /^[!/]/.test(event.text.trimStart())) return;
-    if (interrupt(event, ctx)) return { action: "handled" };
-  });
+  function send(name: string, text: string, ctx: ExtensionContext) {
+    if (name === "correct" && interrupt(text, ctx)) return;
+    pi.sendUserMessage(text, { deliverAs: name === "queue" ? "followUp" : "steer" });
+  }
 
   // Extension commands bypass the editor queue. Pi rejects new prompts during manual compaction.
   function canSend(ctx: ExtensionContext) {
@@ -82,20 +79,19 @@ export default function guardedSteering(pi: ExtensionAPI) {
           if (!ctx.ui.getEditorText()) ctx.ui.setEditorText(`/${name} ${args}`);
           return;
         }
-        if (name === "correct" && interrupt({ text }, ctx)) return;
-        pi.sendUserMessage(text, { deliverAs: name === "queue" ? "followUp" : "steer" });
+        send(name, text, ctx);
       },
     });
   }
 
   for (const key of ["ctrl+alt+s", "ctrl+alt+enter"] as const) {
     pi.registerShortcut(key, {
-      description: commands.steer,
+      description: commands.correct,
       handler: ctx => {
         const text = ctx.ui.getEditorText().trim();
-        if (!text || promptOpen || !canSend(ctx)) return;
-        if (/^[!/]/.test(text)) return ctx.ui.notify("Use Ctrl+S to submit a command.", "warning");
-        pi.sendUserMessage(text, { deliverAs: "steer" });
+        if (!text || promptOpen || correction || !canSend(ctx)) return;
+        if (/^[!/]/.test(text)) return ctx.ui.notify("Use the normal submit shortcut for commands.", "warning");
+        send("correct", text, ctx);
         ctx.ui.setEditorText("");
       },
     });
@@ -105,9 +101,9 @@ export default function guardedSteering(pi: ExtensionAPI) {
     endRequest();
     userRun = false;
     if (!correction) return;
-    const { text, images } = correction;
+    const text = correction;
     correction = undefined;
     // Pi defers this prompt until all handlers for the interrupted run finish.
-    pi.sendUserMessage(images?.length ? [{ type: "text", text }, ...images] : text, { deliverAs: "steer" });
+    pi.sendUserMessage(text, { deliverAs: "steer" });
   });
 }

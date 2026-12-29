@@ -20,11 +20,11 @@ for (const event of ["session_start", "input", "message_start", "session_info_ch
 }
 
 const steering = result.extensions.find(extension => extension.path.endsWith("/guarded-steering.ts"));
-if (!steering?.handlers.has("input") || !steering.handlers.has("agent_settled")) {
+if (!steering?.handlers.has("before_provider_request") || !steering.handlers.has("agent_settled")) {
   throw new Error("Pi did not register the correction handlers.");
 }
 for (const key of ["ctrl+alt+s", "ctrl+alt+enter"]) {
-  if (!steering.shortcuts.has(key)) throw new Error(`Pi did not register the steering shortcut ${key}.`);
+  if (!steering.shortcuts.has(key)) throw new Error(`Pi did not register the correction shortcut ${key}.`);
 }
 
 const tools = new Set(result.extensions.flatMap((extension) => [...extension.tools.keys()]));

@@ -26,6 +26,11 @@ function markedIndex(row, offset) {
   return index;
 }
 
+/**
+ * @template {new (...args: any[]) => any} T
+ * @param {T} Base
+ * @returns {T}
+ */
 export function selectionEditor(Base, matchesKey, copy, reportError) {
   return class SelectionEditor extends Base {
     range() {

@@ -22,7 +22,7 @@ A question can also include a short navigation header. Each option can identify 
 - Use Escape outside the custom editor to open cancellation confirmation.
 - On the final question, use Up or Down to select `Submit answers` below `Other`.
 - Press Enter to open submission confirmation.
-- Use `Ctrl+Enter` on the final question to open the same confirmation screen.
+- On the final question, press `Ctrl+Enter` or `Ctrl+S` to open the same confirmation screen.
 
 `Submit answers` is a separate action, not an answer option. It never appears in answer identifiers or selected options. Space does not activate this control.
 
@@ -38,11 +38,11 @@ Select `Other` to open the multiline custom editor. In the editor, `Shift+Up` an
 
 Press Enter or `Shift+Enter` to add a newline. `Ctrl+J` also inserts a newline.
 
-Press `Ctrl+Enter` or Escape to save the current answer and return to the question. Empty text removes the custom answer.
+Press `Ctrl+Enter`, `Ctrl+S` or Escape to save the current answer and return to the question. Empty text removes the custom answer.
 
 This saves only the current answer. It does not submit the questionnaire.
 
-If modified Enter keys do not work through a remote connection, press Escape to save and close the custom editor. Select `Submit answers` with Down. Press Enter to open confirmation.
+If the terminal does not send `Ctrl+Enter`, use `Ctrl+S` instead.
 
 ## Activation
 
@@ -50,7 +50,7 @@ After installation, start a new Pi session. If no browser handover or task is ac
 
 ## Submission confirmation
 
-Both submission methods require confirmation. Incomplete answers show the unanswered question identifiers instead of the confirmation screen.
+All submission methods require confirmation. Incomplete answers show the unanswered question identifiers instead of the confirmation screen.
 
 `Return to questionnaire` is the default action. Enter returns to the same question and position without loss of selections or custom text.
 
@@ -58,7 +58,7 @@ Use Up or Down to select `Submit answers`. Press Enter to confirm submission exp
 
 Press Escape to return without submission.
 
-`Ctrl+Enter` does not confirm submission inside this screen.
+Neither `Ctrl+Enter` nor `Ctrl+S` confirms submission.
 
 ## Cancellation confirmation
 

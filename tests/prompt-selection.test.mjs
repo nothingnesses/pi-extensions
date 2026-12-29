@@ -27,17 +27,17 @@ function fixture(text, overrides = {}) {
 test("Pi routes the six submit keys and keeps Alt+Q for dequeue", () => {
   const { e, keys } = fixture("draft");
   const actions = [];
-  e.onSubmit = () => actions.push("correct");
+  e.onSubmit = () => actions.push("steer");
   e.onAction("app.message.followUp", () => actions.push("queue"));
   e.onAction("app.message.dequeue", () => actions.push("dequeue"));
   e.onExtensionShortcut = data => {
     if (!matchesKey(data, "ctrl+alt+s") && !matchesKey(data, "ctrl+alt+enter")) return false;
-    actions.push("steer");
+    actions.push("correct");
     return true;
   };
   for (const [data, expected] of [
-    ["\x13", "correct"], ["\x1b[13;5u", "correct"],
-    ["\x1b\x13", "steer"], ["\x1b[115;7u", "steer"], ["\x1b[13;7u", "steer"],
+    ["\x13", "steer"], ["\x1b[115;5u", "steer"], ["\x1b[13;5u", "steer"],
+    ["\x1b\x13", "correct"], ["\x1b[115;7u", "correct"], ["\x1b[13;7u", "correct"],
     ["\x1bs", "queue"], ["\x1b[115;3u", "queue"], ["\x1b[13;3u", "queue"],
     ["\x1bq", "dequeue"],
   ]) {

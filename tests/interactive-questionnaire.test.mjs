@@ -84,7 +84,7 @@ const ui = {
     for (const character of "custom") component.handleInput(character);
     component.handleInput("\r");
     for (const character of "answer") component.handleInput(character);
-    assert.match(component.render(72).join("\n"), /Enter or Shift\+Enter newline \| Ctrl\+Enter or Esc save answer/);
+    assert.match(component.render(120).join("\n"), /Ctrl\+Enter, Ctrl\+S or Esc save answer/);
     component.handleInput("\x1b[13;5u");
     assert.doesNotMatch(component.render(72).join("\n"), /Custom answer:|Submit these answers\?/);
     component.handleInput("\x1b");
@@ -133,7 +133,7 @@ assert.match(toolResult.content[0].text, /delivery: wrote "custom\\nanswer"/);
 
 const keys = {
   up: "\x1b[A", down: "\x1b[B", left: "\x1b[D", right: "\x1b[C",
-  enter: "\r", escape: "\x1b", ctrlEnter: "\x1b[27;5;13~", shiftEnter: "\x1b[13;2u",
+  enter: "\r", escape: "\x1b", ctrlEnter: "\x1b[27;5;13~", ctrlS: "\x13", shiftEnter: "\x1b[13;2u",
 };
 async function exercise(fixtureQuestions, run) {
   const originalQuestions = structuredClone(fixtureQuestions);
@@ -160,7 +160,9 @@ async function exercise(fixtureQuestions, run) {
             assert.ok(component.render(width).every((line) => line.length <= width));
           }
           component.handleInput(keys.ctrlEnter);
-          assert.equal(completed, undefined, "Ctrl+Enter bypassed the safe default.");
+          component.handleInput(keys.ctrlS);
+          assert.equal(completed, undefined, "A submission shortcut bypassed the safe default.");
+          assert.match(screen(), /> \(\*\) Return to questionnaire/);
           component.handleInput(keys.enter);
           assert.equal(completed, undefined, "Return submitted the questionnaire.");
           assert.match(screen(), /> Submit answers/);
@@ -178,7 +180,8 @@ async function exercise(fixtureQuestions, run) {
           assert.match(screen(), /> \(\*\) Return to questionnaire/);
           component.handleInput(keys.down);
           component.handleInput(keys.ctrlEnter);
-          assert.equal(completed, undefined, "Ctrl+Enter replaced explicit confirmation.");
+          component.handleInput(keys.ctrlS);
+          assert.equal(completed, undefined, "A submission shortcut replaced explicit confirmation.");
           component.handleInput(keys.enter);
           assert.ok(completed, "Enter did not confirm questionnaire submission.");
           return completed;
@@ -226,10 +229,11 @@ const customOnlyResult = await exercise([questions[2]], ({ press, text, screen, 
   press("shiftEnter");
   assert.match(screen(), /Custom answer:/);
   text("only");
-  press("ctrlEnter");
+  press("ctrlS");
   pending();
   assert.doesNotMatch(screen(), /Custom answer:|Submit these answers\?/);
-  press("ctrlEnter");
+  assert.match(screen(), /Ctrl\+Enter or Ctrl\+S review submission/);
+  press("\x1b[115;5u");
   pending();
   assert.match(screen(), /Submit these answers\?/);
   press("escape", "down", "enter");
@@ -275,14 +279,14 @@ assert.equal(navigationResult.details.answers[0].customText, "abcJkjK");
 
 const incompleteResult = await exercise(questions.slice(0, 2), ({ press, text, screen, pending }) => {
   assert.doesNotMatch(screen(), /Submit answers/);
-  press("ctrlEnter");
+  press("ctrlS");
   pending();
   assert.match(screen(), /Submission is available only on the final question/);
   press("right", "down", "down", "down", "enter");
   pending();
   assert.match(screen(), /Answer these questions before submission: scope, checks\./);
   assert.doesNotMatch(screen(), /Submit these answers\?/);
-  press("ctrlEnter");
+  press("ctrlS");
   pending();
   assert.match(screen(), /Answer these questions before submission: scope, checks\./);
   assert.doesNotMatch(screen(), /Submit these answers\?/);
@@ -339,6 +343,8 @@ const cancellationUi = {
     assert.equal(completed, undefined, "Escape cancelled without confirmation.");
     assert.match(component.render(72).join("\n"), /> \(\*\) Return to questionnaire/);
     component.handleInput("\x1b[B");
+    component.handleInput(keys.ctrlS);
+    assert.equal(completed, undefined, "Ctrl+S discarded the answers.");
     component.handleInput("\r");
     assert.equal(completed.cancelled, true);
     component.dispose?.();

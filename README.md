@@ -82,7 +82,7 @@ The optional per-user file is `$XDG_CONFIG_HOME/pi-extensions/config.toml`, norm
 
 - [Session titles](config/extensions/session-name.ts) use the current model without a separate account or a new chat turn.
 - [Session reload](config/extensions/session-reload/index.ts) displays the session ID and title. It defers a reload for a draft, open prompt or active browser. Manual `/reload` bypasses these checks.
-- [Guarded steering](config/extensions/guarded-steering.ts) interrupts eligible responses and resubmits corrections. `/correct`, `/steer` and `/queue` select the delivery mode. Completed actions stay in effect.
+- [Guarded steering](config/extensions/guarded-steering.ts) lets normal submissions guide the next response without interruption, like `/steer`. The example uses `Ctrl+Enter` or `Ctrl+S`. `Ctrl+Alt+Enter`, `Ctrl+Alt+S` and `/correct` interrupt the response if safe. Otherwise, they steer. `/queue` waits until the task ends. Completed actions stay in effect.
 - [Prompt selection](config/extensions/prompt-selection/README.md) adds keyboard selection and clipboard actions.
 - [Questionnaires](docs/interactive-questionnaire.md) support answers and explicit confirmation.
 - [Notifications](config/extensions/notifications/index.ts) support `/notifications-status` and `/notifications-test`. `PI_NOTIFICATION_CONFIG` selects a legacy JSON file instead of the TOML alert sections.

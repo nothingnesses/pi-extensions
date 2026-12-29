@@ -8,7 +8,7 @@ import guardedSteering from "../config/extensions/guarded-steering.ts";
 import { piScope, sdk } from "../scripts/pi-package.mjs";
 
 const { fauxAssistantMessage: answer, fauxProvider, fauxToolCall } = await import(`${piScope}/pi-ai/dist/index.js`);
-const steer = { source: "interactive", streamingBehavior: "steer", text: "Use blue instead" };
+const message = "Use blue instead";
 
 function fixture() {
   const handlers = new Map(), events = new EventEmitter(), sent = [];
@@ -35,60 +35,59 @@ function fixture() {
   return { ctx, emit, sent, commands, shortcuts, notices };
 }
 
-test("only an interactive correction can interrupt the current request", () => {
-  const { ctx, emit } = fixture();
-  for (const override of [{ source: "rpc" }, { source: "extension" }, { streamingBehavior: "followUp" },
-    { streamingBehavior: undefined }, { text: "/skill:example" }, { text: "!pwd" }, { text: "  " }]) {
-    assert.equal(emit("input", { ...steer, ...override }), undefined);
-  }
-  ctx.mode = "rpc";
-  assert.equal(emit("input", steer), undefined);
-  ctx.mode = "tui";
-  ctx.hasPendingMessages = () => true;
-  assert.equal(emit("input", steer), undefined);
-  ctx.hasPendingMessages = () => false;
+test("an open prompt protects the draft and the active request", () => {
+  const { ctx, emit, shortcuts, sent } = fixture();
+  ctx.ui.setEditorText(message);
   emit("ui_prompt_start");
-  assert.equal(emit("input", steer), undefined);
-  emit("ui_prompt_end");
+  shortcuts.get("ctrl+alt+s")(ctx);
+  assert.equal(ctx.ui.getEditorText(), message);
+  assert.deepEqual(sent, []);
   assert.equal(ctx.signal.aborted, false);
+  emit("ui_prompt_end");
+  shortcuts.get("ctrl+alt+s")(ctx);
+  assert.equal(ctx.signal.aborted, true);
 });
 
-test("tools, compaction and stale requests retain normal Pi behaviour", () => {
-  for (const name of ["message_end", "tool_execution_start", "session_before_compact", "agent_end", "session_shutdown"]) {
-    const { ctx, emit } = fixture();
-    emit(name, { message: { role: "assistant" } });
-    assert.equal(emit("input", steer), undefined, name);
-    assert.equal(ctx.signal.aborted, false, name);
-  }
-  const { ctx, emit } = fixture();
-  ctx.signal = new AbortController().signal;
-  assert.equal(emit("input", steer), undefined);
-});
-
-test("a correction keeps its images, runs once on settlement and never crosses a session switch", () => {
-  const image = { type: "image", mimeType: "image/png", data: "fixture" };
-  for (const shutdown of [false, true]) {
-    const { ctx, emit, sent } = fixture();
-    assert.deepEqual(emit("input", { ...steer, images: [image] }), { action: "handled" });
-    assert.equal(ctx.signal.aborted, true);
-    assert.equal(emit("input", { ...steer, text: "second" }), undefined);
-    assert.deepEqual(sent, []);
-    if (shutdown) emit("session_shutdown");
-    emit("agent_settled", { aborted: true });
-    emit("agent_settled", { aborted: true });
-    assert.deepEqual(sent, shutdown ? [] : [{ content: [{ type: "text", text: steer.text }, image], deliverAs: "steer" }]);
-  }
-});
-
-test("both steering shortcuts send the whole draft once without an interrupt", () => {
-  for (const key of ["ctrl+alt+s", "ctrl+alt+enter"]) {
-    const { ctx, shortcuts, sent } = fixture();
-    ctx.ui.setEditorText("Use blue\nKeep the border");
-    shortcuts.get(key)(ctx);
+test("the correction shortcut falls back to steering when interruption is unsafe", () => {
+  for (const reason of ["message_end", "tool_execution_start", "session_before_compact", "agent_end", "session_shutdown", "stale", "pending", "idle", "rpc"]) {
+    const { ctx, emit, shortcuts, sent } = fixture();
+    if (reason === "stale") ctx.signal = new AbortController().signal;
+    else if (reason === "pending") ctx.hasPendingMessages = () => true;
+    else if (reason === "idle") ctx.isIdle = () => true;
+    else if (reason === "rpc") ctx.mode = "rpc";
+    else emit(reason, { message: { role: "assistant" } });
+    ctx.ui.setEditorText(message);
+    shortcuts.get("ctrl+alt+enter")(ctx);
+    assert.equal(ctx.signal.aborted, false, reason);
+    assert.deepEqual(sent, [{ content: message, deliverAs: "steer" }], reason);
     assert.equal(ctx.ui.getEditorText(), "");
+  }
+});
+
+test("a pending correction never crosses a session switch", () => {
+  const { ctx, emit, shortcuts, sent } = fixture();
+  ctx.ui.setEditorText(message);
+  shortcuts.get("ctrl+alt+s")(ctx);
+  emit("session_shutdown");
+  emit("agent_settled", { aborted: true });
+  assert.deepEqual(sent, []);
+});
+
+test("both correction shortcuts interrupt once and deliver the whole draft after settlement", () => {
+  for (const key of ["ctrl+alt+s", "ctrl+alt+enter"]) {
+    const { ctx, emit, shortcuts, sent } = fixture();
+    const draft = "Use blue\nKeep the border";
+    ctx.ui.setEditorText(draft);
     shortcuts.get(key)(ctx);
-    assert.deepEqual(sent, [{ content: "Use blue\nKeep the border", deliverAs: "steer" }]);
-    assert.equal(ctx.signal.aborted, false);
+    assert.equal(ctx.signal.aborted, true);
+    assert.equal(ctx.ui.getEditorText(), "");
+    ctx.ui.setEditorText("Second draft");
+    shortcuts.get(key)(ctx);
+    assert.deepEqual(sent, []);
+    emit("agent_settled", { aborted: true });
+    emit("agent_settled", { aborted: true });
+    assert.deepEqual(sent, [{ content: draft, deliverAs: "steer" }]);
+    assert.equal(ctx.ui.getEditorText(), "Second draft");
   }
 });
 
@@ -105,11 +104,11 @@ test("empty commands, command drafts and manual compaction do not lose or send t
   }
   ctx.signal = undefined;
   ctx.ui.setEditorText("");
-  await commands.get("correct")(steer.text, ctx);
-  assert.equal(ctx.ui.getEditorText(), `/correct ${steer.text}`);
-  ctx.ui.setEditorText(steer.text);
+  await commands.get("correct")(message, ctx);
+  assert.equal(ctx.ui.getEditorText(), `/correct ${message}`);
+  ctx.ui.setEditorText(message);
   shortcuts.get("ctrl+alt+enter")(ctx);
-  assert.equal(ctx.ui.getEditorText(), steer.text);
+  assert.equal(ctx.ui.getEditorText(), message);
   assert.deepEqual(sent, []);
 });
 
@@ -118,9 +117,9 @@ test("/correct steers instead of an abort during a tool or with a pending messag
     const { ctx, commands, emit, sent } = fixture();
     if (tool) emit("tool_execution_start");
     else ctx.hasPendingMessages = () => true;
-    await commands.get("correct")(steer.text, ctx);
+    await commands.get("correct")(message, ctx);
     assert.equal(ctx.signal.aborted, false);
-    assert.deepEqual(sent, [{ content: steer.text, deliverAs: "steer" }]);
+    assert.deepEqual(sent, [{ content: message, deliverAs: "steer" }]);
   }
 });
 
@@ -164,10 +163,12 @@ async function sessionFixture(t, watch) {
   return session;
 }
 
-for (const [label, prefix, watch, queue] of [
-  ["ordinary submit interrupts once", "", false, null],
+for (const [label, action, watch, queue] of [
+  ["ordinary submit steers without an interrupt", "", false, "steering"],
   ["/correct interrupts once", "/correct ", false, null],
-  ["a worker watch prevents automatic abort", "", true, "steering"],
+  ["Ctrl+Alt+S interrupts once", "ctrl+alt+s", false, null],
+  ["Ctrl+Alt+Enter interrupts once", "ctrl+alt+enter", false, null],
+  ["a worker watch prevents a shortcut abort", "ctrl+alt+s", true, "steering"],
   ["a worker watch also protects against /correct", "/correct ", true, "steering"],
   ["/steer uses the native steering queue", "/steer ", false, "steering"],
   ["/queue uses the native follow-up queue", "/queue ", false, "followUp"],
@@ -179,19 +180,33 @@ for (const [label, prefix, watch, queue] of [
       if (event.type === "message_update" && event.assistantMessageEvent.type === "text_delta") started.resolve();
       if (event.type === "agent_settled") settled.push(event.aborted);
       if (event.type === "queue_update") {
-        for (const key of ["steering", "followUp"]) if (event[key].includes(steer.text)) queued.push(key);
+        for (const key of ["steering", "followUp"]) if (event[key].includes(message)) queued.push(key);
       }
     });
     const original = session.prompt("Use red");
     await Promise.race([started.promise, original]);
     assert.equal(session.isStreaming, true);
-    await session.prompt(prefix + steer.text, { streamingBehavior: "steer" });
+    const image = {
+      type: "image", mimeType: "image/png",
+      data: "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=",
+    };
+    if (action.startsWith("ctrl+")) {
+      const runner = session.extensionRunner;
+      let draft = message;
+      const ui = { getEditorText: () => draft, setEditorText: text => { draft = text; } };
+      await runner.getShortcuts({}).get(action).handler({ ...runner.createContext(), ui });
+      assert.equal(draft, "");
+    } else {
+      await session.prompt(action + message, { streamingBehavior: "steer", images: action ? undefined : [image] });
+    }
     await original;
     assert.deepEqual(queued, queue ? [queue] : []);
     assert.deepEqual(settled, queue ? [false] : [true, false]);
     const messages = session.messages;
     if (watch) assert.equal(messages.find(m => m.role === "toolResult").isError, false);
-    assert.deepEqual(messages.filter(m => m.role === "user").map(m => m.content[0].text), ["Use red", steer.text]);
+    const prompts = messages.filter(m => m.role === "user");
+    assert.deepEqual(prompts.map(m => m.content[0].text), ["Use red", message]);
+    if (!action) assert.deepEqual(prompts[1].content[1], image);
     assert.equal(session.getLastAssistantText(), "Blue.");
     assert.equal(session.pendingMessageCount, 0);
   });
