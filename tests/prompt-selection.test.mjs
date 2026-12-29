@@ -32,12 +32,12 @@ test("Pi routes the six submit keys and keeps Alt+Q for dequeue", () => {
   e.onAction("app.message.dequeue", () => actions.push("dequeue"));
   e.onExtensionShortcut = data => {
     if (!matchesKey(data, "ctrl+alt+s") && !matchesKey(data, "ctrl+alt+enter")) return false;
-    actions.push("correct");
+    actions.push("interrupt");
     return true;
   };
   for (const [data, expected] of [
     ["\x13", "steer"], ["\x1b[115;5u", "steer"], ["\x1b[13;5u", "steer"],
-    ["\x1b\x13", "correct"], ["\x1b[115;7u", "correct"], ["\x1b[13;7u", "correct"],
+    ["\x1b\x13", "interrupt"], ["\x1b[115;7u", "interrupt"], ["\x1b[13;7u", "interrupt"],
     ["\x1bs", "queue"], ["\x1b[115;3u", "queue"], ["\x1b[13;3u", "queue"],
     ["\x1bq", "dequeue"],
   ]) {

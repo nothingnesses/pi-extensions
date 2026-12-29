@@ -1,7 +1,7 @@
 import type { ExtensionAPI, ExtensionContext } from "@earendil-works/pi-coding-agent";
 
 const commands = {
-  correct: "Interrupt the response if safe, otherwise steer the next response.",
+  interrupt: "Interrupt the response if safe, otherwise steer the next response.",
   steer: "Guide the next response without an interruption.",
   queue: "Send a follow-up after the current task.",
 };
@@ -40,7 +40,7 @@ export default function guardedSteering(pi: ExtensionAPI) {
     userRun = promptOpen = false;
   });
 
-  function interrupt(text: string, ctx: ExtensionContext) {
+  function tryInterrupt(text: string, ctx: ExtensionContext) {
     if (ctx.mode !== "tui" || !request || request !== ctx.signal || request.aborted) return false;
     if (correction || promptOpen || ctx.isIdle() || ctx.hasPendingMessages()) return false;
 
@@ -58,7 +58,7 @@ export default function guardedSteering(pi: ExtensionAPI) {
   }
 
   function send(name: string, text: string, ctx: ExtensionContext) {
-    if (name === "correct" && interrupt(text, ctx)) return;
+    if (name === "interrupt" && tryInterrupt(text, ctx)) return;
     pi.sendUserMessage(text, { deliverAs: name === "queue" ? "followUp" : "steer" });
   }
 
@@ -86,12 +86,12 @@ export default function guardedSteering(pi: ExtensionAPI) {
 
   for (const key of ["ctrl+alt+s", "ctrl+alt+enter"] as const) {
     pi.registerShortcut(key, {
-      description: commands.correct,
+      description: commands.interrupt,
       handler: ctx => {
         const text = ctx.ui.getEditorText().trim();
         if (!text || promptOpen || correction || !canSend(ctx)) return;
         if (/^[!/]/.test(text)) return ctx.ui.notify("Use the normal submit shortcut for commands.", "warning");
-        send("correct", text, ctx);
+        send("interrupt", text, ctx);
         ctx.ui.setEditorText("");
       },
     });

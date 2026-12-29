@@ -21,10 +21,10 @@ for (const event of ["session_start", "input", "message_start", "session_info_ch
 
 const steering = result.extensions.find(extension => extension.path.endsWith("/guarded-steering.ts"));
 if (!steering?.handlers.has("before_provider_request") || !steering.handlers.has("agent_settled")) {
-  throw new Error("Pi did not register the correction handlers.");
+  throw new Error("Pi did not register the interrupt handlers.");
 }
 for (const key of ["ctrl+alt+s", "ctrl+alt+enter"]) {
-  if (!steering.shortcuts.has(key)) throw new Error(`Pi did not register the correction shortcut ${key}.`);
+  if (!steering.shortcuts.has(key)) throw new Error(`Pi did not register the interrupt shortcut ${key}.`);
 }
 
 const tools = new Set(result.extensions.flatMap((extension) => [...extension.tools.keys()]));
@@ -32,7 +32,7 @@ for (const expected of ["ask_user_questions", "project_memory", "playwright_mcp"
   if (!tools.has(expected)) throw new Error(`Expected extension tool was not registered: ${expected}`);
 }
 const commands = new Set(result.extensions.flatMap((extension) => [...extension.commands.keys()]));
-for (const expected of ["notifications-status", "notifications-test", "worker-reports", "job-stop", "correct", "steer", "queue", "reload-if-changed"]) {
+for (const expected of ["notifications-status", "notifications-test", "worker-reports", "job-stop", "interrupt", "steer", "queue", "reload-if-changed"]) {
   if (!commands.has(expected)) throw new Error(`Expected extension command was not registered: ${expected}`);
 }
 

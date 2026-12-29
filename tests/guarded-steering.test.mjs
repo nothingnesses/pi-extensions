@@ -48,7 +48,7 @@ test("an open prompt protects the draft and the active request", () => {
   assert.equal(ctx.signal.aborted, true);
 });
 
-test("the correction shortcut falls back to steering when interruption is unsafe", () => {
+test("the interrupt shortcut steers when an interruption is unsafe", () => {
   for (const reason of ["message_end", "tool_execution_start", "session_before_compact", "agent_end", "session_shutdown", "stale", "pending", "idle", "rpc"]) {
     const { ctx, emit, shortcuts, sent } = fixture();
     if (reason === "stale") ctx.signal = new AbortController().signal;
@@ -73,7 +73,7 @@ test("a pending correction never crosses a session switch", () => {
   assert.deepEqual(sent, []);
 });
 
-test("both correction shortcuts interrupt once and deliver the whole draft after settlement", () => {
+test("both interrupt shortcuts deliver the whole draft once after settlement", () => {
   for (const key of ["ctrl+alt+s", "ctrl+alt+enter"]) {
     const { ctx, emit, shortcuts, sent } = fixture();
     const draft = "Use blue\nKeep the border";
@@ -93,7 +93,8 @@ test("both correction shortcuts interrupt once and deliver the whole draft after
 
 test("empty commands, command drafts and manual compaction do not lose or send text", async () => {
   const { ctx, commands, shortcuts, sent, notices } = fixture();
-  for (const name of ["correct", "steer", "queue"]) {
+  assert.deepEqual([...commands.keys()].sort(), ["interrupt", "queue", "steer"]);
+  for (const name of commands.keys()) {
     await commands.get(name)("  ", ctx);
     assert.equal(notices.at(-1), `Usage: /${name} <message>`);
   }
@@ -104,20 +105,20 @@ test("empty commands, command drafts and manual compaction do not lose or send t
   }
   ctx.signal = undefined;
   ctx.ui.setEditorText("");
-  await commands.get("correct")(message, ctx);
-  assert.equal(ctx.ui.getEditorText(), `/correct ${message}`);
+  await commands.get("interrupt")(message, ctx);
+  assert.equal(ctx.ui.getEditorText(), `/interrupt ${message}`);
   ctx.ui.setEditorText(message);
   shortcuts.get("ctrl+alt+enter")(ctx);
   assert.equal(ctx.ui.getEditorText(), message);
   assert.deepEqual(sent, []);
 });
 
-test("/correct steers instead of an abort during a tool or with a pending message", async () => {
+test("/interrupt steers if a tool is active or a message is pending", async () => {
   for (const tool of [false, true]) {
     const { ctx, commands, emit, sent } = fixture();
     if (tool) emit("tool_execution_start");
     else ctx.hasPendingMessages = () => true;
-    await commands.get("correct")(message, ctx);
+    await commands.get("interrupt")(message, ctx);
     assert.equal(ctx.signal.aborted, false);
     assert.deepEqual(sent, [{ content: message, deliverAs: "steer" }]);
   }
@@ -165,11 +166,11 @@ async function sessionFixture(t, watch) {
 
 for (const [label, action, watch, queue] of [
   ["ordinary submit steers without an interrupt", "", false, "steering"],
-  ["/correct interrupts once", "/correct ", false, null],
+  ["/interrupt stops the response once", "/interrupt ", false, null],
   ["Ctrl+Alt+S interrupts once", "ctrl+alt+s", false, null],
   ["Ctrl+Alt+Enter interrupts once", "ctrl+alt+enter", false, null],
   ["a worker watch prevents a shortcut abort", "ctrl+alt+s", true, "steering"],
-  ["a worker watch also protects against /correct", "/correct ", true, "steering"],
+  ["a worker watch also protects against /interrupt", "/interrupt ", true, "steering"],
   ["/steer uses the native steering queue", "/steer ", false, "steering"],
   ["/queue uses the native follow-up queue", "/queue ", false, "followUp"],
 ]) {
